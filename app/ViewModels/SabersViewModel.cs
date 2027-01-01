@@ -147,8 +147,11 @@ public partial class SabersViewModel : ObservableObject, IDisposable
     public void RefreshUnity()
     {
         string? exe = UnityLocator.FindQuest(_settings.UnityPath);
-        QuestUnity = exe != null && UnityLocator.HasAndroid(exe) ? exe : null;
-        if (!IsBusy) Status = QuestUnity == null ? L.SaberNeedsUnity : L.SaberReady;
+        // Both .whacker and .cyoob contain a Windows bundle as well as an Android one.
+        bool missingWindows = OperatingSystem.IsLinux() && exe != null &&
+            Todo().Any(c => c.Entry.Kind != QuestKind.Avatar) && !Tools.HasWindowsBuildSupport(exe);
+        QuestUnity = exe != null && !missingWindows && UnityLocator.HasAndroid(exe) ? exe : null;
+        if (!IsBusy) Status = missingWindows ? L.ChkWinSupportMissing : QuestUnity == null ? L.SaberNeedsUnity : L.SaberReady;
         ConvertCommand.NotifyCanExecuteChanged();
     }
 
@@ -172,7 +175,7 @@ public partial class SabersViewModel : ObservableObject, IDisposable
         }
 
         UpdateCounters();
-        ConvertCommand.NotifyCanExecuteChanged();
+        RefreshUnity();
     }
 
     [RelayCommand]
@@ -182,6 +185,7 @@ public partial class SabersViewModel : ObservableObject, IDisposable
         _library.Remove(card.Entry);
         Cards.Remove(card);
         UpdateCounters();
+        RefreshUnity();
     }
 
     [RelayCommand]
@@ -224,6 +228,7 @@ public partial class SabersViewModel : ObservableObject, IDisposable
         try
         {
             int ok = 0, failed = 0;
+            HashSet<SaberCard> pending = new(todo);
             string? problem = null;
             Directory.CreateDirectory(AppPaths.Temp);
             List<SaberCard> assets = todo.Where(c => c.Entry.Kind != QuestKind.Avatar).ToList();
@@ -238,8 +243,9 @@ public partial class SabersViewModel : ObservableObject, IDisposable
                 await File.WriteAllLinesAsync(jobs, assets.Select(c => $"{c.Entry.SourcePath}|{SaberLibrary.FolderFor(OutputDir, c.Entry.Kind)}"));
                 UnityResult r = await UnityRunner.RunAsync(QuestUnity, "SaberBridge.QuestJobs.Run", new[] { "-jobsFile", jobs }, OnLine(assets), _ => { }, CancellationToken.None, AppPaths.QuestProject);
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-                ProjectSetup.MarkQuestImported();
-                problem = r.Problem;
+                if (r.ConverterStarted) ProjectSetup.MarkQuestImported();
+                FinishBatch(assets, r);
+                if (r.LicenseProblem) avatars.Clear(); // the same editor would fail again for the second batch
             }
 
             // avatars are read in the PC avatar project (it has Custom Avatars), in a run of their own
@@ -265,8 +271,8 @@ public partial class SabersViewModel : ObservableObject, IDisposable
                     string outDir = SaberLibrary.FolderFor(OutputDir, QuestKind.Avatar);
                     UnityResult r = await UnityRunner.RunAsync(QuestUnity, "VRM2BS.AvatarToVrm.Run", new[] { "-avatarList", list, "-outDir", outDir }, OnLine(avatars), _ => { }, CancellationToken.None, AppPaths.UnityProject);
                     await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-                    if (r.Problem == null) ProjectSetup.MarkImported();
-                    problem ??= r.Problem;
+                    if (r.ConverterStarted) ProjectSetup.MarkImported();
+                    FinishBatch(avatars, r);
                 }
             }
 
@@ -274,21 +280,44 @@ public partial class SabersViewModel : ObservableObject, IDisposable
             RefreshAll();
             Status = problem ?? L.SaberFinished(ok, failed);
 
+            void FinishBatch(List<SaberCard> batch, UnityResult result)
+            {
+                string? error = result.Problem ?? (result.ExitCode != 0 ? L.SetupUnityFailed(result.ExitCode) : null);
+                problem ??= error;
+                foreach (SaberCard card in batch.Where(pending.Contains))
+                {
+                    card.IsWorking = false;
+                    card.Error = error ?? L.UnityIncomplete;
+                    problem ??= card.Error;
+                    failed++;
+                }
+            }
+
             Action<string> OnLine(List<SaberCard> batch) => line => Dispatcher.UIThread.Post(() =>
             {
                 // "BEGIN 2/3 name.saber", "OK   name.saber -> C:\...\name.whacker", "FAIL name.saber: reason"
                 if (line.StartsWith("BEGIN ")) Status = L.SaberConverting(line[6..]);
-                SaberCard? card = batch.FirstOrDefault(c => line.Contains(Path.GetFileName(c.Entry.SourcePath)));
-                if (card == null) return;
-                card.IsWorking = line.StartsWith("BEGIN ") || line.StartsWith("STAGE ");
-                if (line.StartsWith("OK ") && line.Split(" -> ") is [_, var path])
+                if (!line.StartsWith("BEGIN ") && !line.StartsWith("OK ") && !line.StartsWith("FAIL ")) return;
+                SaberCard? card = batch.FirstOrDefault(c =>
                 {
+                    if (!pending.Contains(c)) return false;
+                    string name = Path.GetFileName(c.Entry.SourcePath);
+                    return line.StartsWith("BEGIN ") ? line.EndsWith(" " + name, StringComparison.Ordinal)
+                        : line.StartsWith("FAIL ") ? line.StartsWith($"FAIL {name}:", StringComparison.Ordinal)
+                        : line[3..].TrimStart().StartsWith(name + " -> ", StringComparison.Ordinal);
+                });
+                if (card == null) return;
+                card.IsWorking = line.StartsWith("BEGIN ");
+                if (line.StartsWith("OK ") && line.Split(" -> ", 2) is [_, var path])
+                {
+                    pending.Remove(card);
                     card.Entry.OutputPath = path.Trim();
                     card.Entry.ConvertedAt = DateTime.Now;
                     ok++;
                 }
                 else if (line.StartsWith("FAIL "))
                 {
+                    pending.Remove(card);
                     card.Error = line[5..];
                     failed++;
                 }
@@ -303,6 +332,11 @@ public partial class SabersViewModel : ObservableObject, IDisposable
         }
         finally
         {
+            foreach (SaberCard card in todo.Where(c => c.IsWorking))
+            {
+                card.IsWorking = false;
+                card.Refresh();
+            }
             IsBusy = false;
         }
     }

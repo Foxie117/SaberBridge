@@ -23,7 +23,16 @@ public partial class SetupViewModel : ObservableObject
     {
         _main = main;
         _settings = settings;
+        if (!IsWindows)
+        {
+            Guide.Steps.Clear();
+            Guide.Steps.Add(new GuideStep(1, L.ItemUnity, L.ChkUnityMissing));
+            Guide.Steps.Add(new GuideStep(2, L.GuideLinuxModules, L.LinuxModules));
+            Guide.Steps.Add(new GuideStep(3, L.GuideLinuxPath, L.ManualUnityPath));
+        }
     }
+
+    public bool IsWindows => OperatingSystem.IsWindows();
 
     [ObservableProperty] private bool _isVisible;
 
@@ -45,23 +54,38 @@ public partial class SetupViewModel : ObservableObject
         bool android = unity != null && UnityLocator.HasAndroid(unity);
         string? hub = Tools.UnityHub();
         bool license = Tools.UnityLicenseFound();
-        bool win = OperatingSystem.IsWindows();
+        bool win = IsWindows;
+        // A manually unpacked editor may have no version in its path.
+        bool editorReady = unity != null && (win || UnityLocator.VersionOf(unity) is not { } version || version == Compatibility.UnityVersion);
+        bool windowsSupport = !win && unity != null && Tools.HasWindowsBuildSupport(unity);
+        bool manualDownload = !win && !editorReady;
 
         Checklist.Add(new ChecklistItem(L.ItemGame, L.ItemGameWhy, game, game != null ? CheckState.Ok : CheckState.Optional,
             game == null ? L.PickGame : null, game == null ? PickGameCommand : null));
         Checklist.Add(new ChecklistItem(L.ItemUnity, L.ItemUnityWhy, unity != null ? Path.GetDirectoryName(Path.GetDirectoryName(unity)) : null,
-            unity != null ? CheckState.Ok : win ? CheckState.Auto : CheckState.Missing));
+            editorReady ? CheckState.Ok : win ? CheckState.Auto : CheckState.Missing,
+            manualDownload ? L.ActLinuxEditor : null, manualDownload ? OpenLinuxEditorCommand : null));
+        if (!win)
+        {
+            Checklist.Add(new ChecklistItem(L.ChkWinSupport, L.LinuxWinSupportWhy,
+                windowsSupport ? Path.Combine(Path.GetDirectoryName(unity!)!, "Data", "PlaybackEngines") : null,
+                windowsSupport ? CheckState.Ok : CheckState.Missing,
+                windowsSupport ? null : L.ActUnityArchive, windowsSupport ? null : OpenUnityArchiveCommand));
+        }
         Checklist.Add(new ChecklistItem(L.ItemAndroid, L.ItemAndroidWhy,
             android ? Path.Combine(Path.GetDirectoryName(unity!)!, "Data", "PlaybackEngines", "AndroidPlayer") : null,
-            android ? CheckState.Ok : win ? CheckState.Auto : CheckState.Missing));
+            android ? CheckState.Ok : win ? CheckState.Auto : CheckState.Missing,
+            win || android ? null : L.ActUnityArchive, win || android ? null : OpenUnityArchiveCommand));
         if (win)
         {
             bool vc = UnitySetup.VcRedistInstalled();
             Checklist.Add(new ChecklistItem(L.ItemVc, L.ItemVcWhy, vc ? "Windows" : null, vc ? CheckState.Ok : CheckState.Auto));
         }
 
-        Checklist.Add(new ChecklistItem(L.ItemHub, L.ItemHubWhy, hub, hub != null ? CheckState.Ok : UnitySetup.HubNeeded ? CheckState.Auto : CheckState.Optional,
-            hub == null && win ? L.ActPickHub : null, hub == null && win ? PickHubCommand : null));
+        CheckState hubState = hub != null ? CheckState.Ok : license ? CheckState.Optional : win ? CheckState.Auto : CheckState.Missing;
+        Checklist.Add(new ChecklistItem(L.ItemHub, L.ItemHubWhy, hub, hubState,
+            hub != null ? null : win ? L.ActPickHub : L.ActInstallHub,
+            hub != null ? null : win ? PickHubCommand : OpenHubDocsCommand));
         Checklist.Add(new ChecklistItem(L.ItemLicense, L.ItemLicenseWhy, license ? L.LicenseHere : null, license ? CheckState.Ok : CheckState.Missing,
             license ? null : hub != null ? L.ActSignIn : L.ActCreateAccount, license ? null : hub != null ? OpenHubCommand : CreateAccountCommand));
         Checklist.Add(new ChecklistItem(L.ItemQuestProject, L.ItemQuestProjectWhy, ProjectSetup.IsQuestImported ? AppPaths.QuestProject : null,
@@ -69,6 +93,15 @@ public partial class SetupViewModel : ObservableObject
         Checklist.Add(new ChecklistItem(L.ItemPcProject, L.ItemPcProjectWhy, !ProjectSetup.IsFirstImport ? AppPaths.UnityProject : null,
             !ProjectSetup.IsFirstImport ? CheckState.Ok : game != null ? CheckState.Auto : CheckState.Optional));
     }
+
+    [RelayCommand]
+    private void OpenUnityArchive() => Tools.Open(Downloads.UnityArchive);
+
+    [RelayCommand]
+    private void OpenLinuxEditor() => Tools.Open(Downloads.UnityEditorLinux);
+
+    [RelayCommand]
+    private void OpenHubDocs() => Tools.Open(Downloads.UnityHubLinuxDocs);
 
     [RelayCommand]
     private async Task PickGame()

@@ -114,7 +114,7 @@
       </ItemsControl>
 
       <!-- disk space -->
-      <Border Classes="card" Padding="16,12">
+      <Border Classes="card" Padding="16,12" IsVisible="{Binding IsWindows}">
         <StackPanel Spacing="8">
           <TextBlock Text="{x:Static app:L.GuideDisksTitle}" FontWeight="SemiBold" />
           <TextBlock Classes="muted" Text="{Binding EditorDirText}" TextWrapping="Wrap" />
@@ -141,7 +141,7 @@
       </Border>
 
       <!-- what the Windows prompt looks like -->
-      <Border Classes="card" Padding="16,12">
+      <Border Classes="card" Padding="16,12" IsVisible="{Binding IsWindows}">
         <StackPanel Spacing="10">
           <TextBlock Text="{x:Static app:L.GuideUacTitle}" FontWeight="SemiBold" />
           <TextBlock Classes="muted" Text="{x:Static app:L.GuideUacBody}" TextWrapping="Wrap" />

@@ -24,6 +24,8 @@ unity/Assets/Libraries/DynamicBone.dll
 # Models and results
 *.avatar
 *.vrm
+# The bundled VRM 1.0 SDK is a directory, not an input model.
+!unity/Packages/com.vrmc.vrm/
 *.pmx
 *.unitypackage
 

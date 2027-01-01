@@ -84,23 +84,31 @@ public static class GameLocator
     {
         List<GameInstall> found = new();
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        StringComparer pathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
         void Add(string label, string path)
         {
             if (!File.Exists(System.IO.Path.Combine(path, "Beat Saber.exe"))) return;
             string full = System.IO.Path.GetFullPath(path);
-            if (found.Any(g => string.Equals(g.Path, full, StringComparison.OrdinalIgnoreCase))) return;
+            if (found.Any(g => pathComparer.Equals(g.Path, full))) return;
             found.Add(new GameInstall(label, full));
         }
 
         if (!string.IsNullOrEmpty(configured)) Add(LabelFor(configured), configured);
 
         // BSManager keeps one folder per game version
-        string bsm = System.IO.Path.Combine(home, "BSManager", "BSInstances");
-        if (Directory.Exists(bsm))
+        foreach (string bsm in Tools.BSManagerInstances().Distinct(pathComparer))
         {
-            foreach (string dir in Directory.GetDirectories(bsm).OrderByDescending(d => d))
-                Add($"BSManager {System.IO.Path.GetFileName(dir)}", dir);
+            if (!Directory.Exists(bsm)) continue;
+            try
+            {
+                foreach (string dir in Directory.GetDirectories(bsm).OrderByDescending(d => d))
+                    Add($"BSManager {System.IO.Path.GetFileName(dir)}", dir);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A library on an inaccessible drive must not hide the other installations.
+            }
         }
 
         foreach (string lib in SteamLibraries(home))

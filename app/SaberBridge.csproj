@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>SaberBridge</AssemblyName>
     <RootNamespace>SaberBridge</RootNamespace>
-    <Version>0.7.4</Version>
+    <Version>0.7.5</Version>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <PublishSingleFile>true</PublishSingleFile>
@@ -16,10 +16,16 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="11.2.3" />
-    <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
+    <!-- The Avalonia 12 generators need Roslyn 4.14, included from .NET SDK 9.0.300 onward. -->
+    <PackageReference Include="Microsoft.Net.Compilers.Toolset" Version="4.14.0" PrivateAssets="all"
+                      Condition="$([MSBuild]::VersionLessThan('$(NETCoreSdkVersion)', '9.0.300'))" />
+    <PackageReference Include="Avalonia" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
+    <!-- Keep HarfBuzz calls inside the bundled Linux library when KDE loads a different system version.
+         https://github.com/dotnet/SkiaSharp/pull/5352 -->
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="14.4.0.200" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
   </ItemGroup>
 
@@ -29,6 +35,7 @@
 
   <!-- The Unity project (converter scripts, shader, templates, UniVRM) ships inside the app as unity.zip. -->
   <Target Name="PackUnityProject" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('..\unity\Packages\com.vrmc.vrm\package.json')" Text="The bundled UniVRM 1.0 package is missing. Restore unity/Packages/com.vrmc.vrm before building." />
     <PropertyGroup>
       <UnityStage>$(IntermediateOutputPath)unity\</UnityStage>
       <UnityZip>$(IntermediateOutputPath)unity.zip</UnityZip>
@@ -44,7 +51,7 @@
     </ItemGroup>
   </Target>
 
-  <!-- The Quest saber project (Unity 2019.3) ships the same way as unity-quest.zip. -->
+  <!-- The Quest saber project (Unity 2021.3) ships the same way as unity-quest.zip. -->
   <Target Name="PackQuestProject" BeforeTargets="BeforeBuild">
     <PropertyGroup>
       <QuestStage>$(IntermediateOutputPath)unity-quest\</QuestStage>

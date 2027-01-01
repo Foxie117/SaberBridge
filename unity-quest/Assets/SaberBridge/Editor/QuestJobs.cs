@@ -12,6 +12,15 @@ namespace SaberBridge
     /// </summary>
     public static class QuestJobs
     {
+        // Let the Linux editor finish startup before shutdown. Immediate -quit can crash in analytics.
+        public static void RunAndExit()
+        {
+            int exit = 1;
+            try { Run(); exit = 0; }
+            catch (Exception ex) { Debug.LogException(ex); }
+            finally { UnityEditor.EditorApplication.delayCall += () => UnityEditor.EditorApplication.Exit(exit); }
+        }
+
         public static void Run()
         {
             string[] args = Environment.GetCommandLineArgs();

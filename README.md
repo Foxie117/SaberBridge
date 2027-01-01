@@ -13,7 +13,7 @@ SaberBridge does four things:
 
 The Quest sabers and notes load with Qosmetics-format mods on a standalone Quest (Beat Saber 1.29+, for example Qosmetics or Custom Models).
 
-Drop your files into the window and press **Convert**. Unity does the building in the background; you never open it yourself, and the app installs it for you (see [What you need](#what-you-need)). The interface is in English and Russian.
+Drop your files into the window and press **Convert**. SaberBridge starts Unity for you. The interface is available in English and Russian.
 
 ![How to use it: avatars, preview, install, Quest sabers, system check](docs/how-to.webp)
 
@@ -26,7 +26,7 @@ Get the latest build from [**Releases**](../../releases/latest):
 - `SaberBridge-win-x64.exe` for Windows
 - `SaberBridge-linux-x64.tar.gz` for Linux
 
-Each is a single file with no installer. On first start the app sets up Unity by itself (see [What you need](#what-you-need)).
+On Windows, run the portable executable. SaberBridge can set up Unity on first launch. On Linux, extract the archive and run `./SaberBridge`. Follow the [Linux setup instructions](#linux-setup) to install Unity.
 
 ## PC avatars
 
@@ -106,11 +106,28 @@ Want to try it without a saber of your own? [`samples/`](samples) has three simp
 - **You sign in to Unity Hub once** with a free Unity account. If Hub does not add the free Personal license by itself: the gear → *Licenses* → *Add* → *Get a free personal license*. The app checks the license by starting Unity, then imports its project once.
 - If Unity's servers look blocked on your network, the app says so (a VPN helps) and carries on by itself once they can be reached.
 
-On Linux, install Unity Hub and Unity 2021.3.16f1 with the *Windows Build Support (Mono)* and *Android Build Support* modules yourself; the system check lists what is missing.
+### Linux setup
+
+Tested on CachyOS with KDE Plasma and Dolphin under Wayland.
+
+1. Install Unity Hub, sign in and activate your Unity license.
+2. Install Unity **2021.3.16f1**. If Hub reports a checksum error, choose **Download Unity.tar.xz** in the system check. This opens the [Linux editor archive](https://download.unity3d.com/download_unity/4016570cf34f/LinuxEditorInstaller/Unity.tar.xz) listed in [Unity’s installer manifest](https://download.unity3d.com/download_unity/4016570cf34f/unity-2021.3.16f1-linux.ini). After unpacking, select `Editor/Unity` in Settings.
+3. Install [Windows Build Support (Mono) and, for Quest, Android Build Support](https://unity.com/releases/editor/whats-new/2021.3.16f1). Both modules are required for sabers and notes.
+
+On CachyOS, if the editor cannot load `libxml2.so.2`, install `libxml2-legacy` from the distribution repositories. For Unity Hub packaged as an AppImage, allow execution in the file's properties.
+
+If Unity's compiler reports **No usable version of libssl was found**, it needs the OpenSSL 1.1 compatibility libraries. Use your distribution's signed packages. To scope a private copy to Unity, set `SABERBRIDGE_UNITY_LIBS` to an absolute directory containing `libssl.so.1.1` and `libcrypto.so.1.1`. Leave the system libraries in place.
+
+On Linux, SaberBridge recognizes the stock Unity 2021.3.16f1 build tool affected by the [Bee startup hang](https://discussions.unity.com/t/linux-editor-stuck-on-loading-because-of-bee-backend-w-workaround/854480). For that build it runs a temporary copy of the editor with links to the installed modules. It omits `--stdin-canary` for Bee, leaving the installed editor unchanged. This needs about 80 MB of temporary space and an executable filesystem. Set `SABERBRIDGE_DISABLE_BEE_FIX=1` to use the original launch path.
+
+- SaberBridge looks for BSManager games in the configured installation folder, the XDG data directory, Flatpak storage, Documents and `~/BSManager/BSInstances`. You can also select the folder containing `Beat Saber.exe` manually.
+- Drag and drop uses X11 or XWayland. If the file does not appear in the queue, use **Choose files**.
+
+### First conversion
 
 - The **system check** (the chip at the top) finds Beat Saber (BSManager / Steam), the Custom Avatars version, Unity Hub, the Unity editor, its modules and the license, with a fix for each item. It opens by itself only when the open tab has something to convert and something is missing.
 - The avatar converter takes `FinalIK.dll` and `DynamicBone.dll` from your game's `Libs` folder (they come with the Custom Avatars mod).
-- On machines where Unity in batch mode gets no license from Unity Hub (new installs with Hub 3), the app runs Unity as a normal editor with its window hidden instead, and remembers that.
+- If batch mode fails its license check before conversion, SaberBridge can retry once with the regular editor. Keep Unity Hub signed in. The editor may appear on Linux and is hidden on Windows. The app remembers a successful retry.
 - The first conversion of each kind takes a few minutes while Unity imports its project once. After that an avatar takes about a minute and a saber or note a few seconds.
 
 ## Good to know

@@ -115,13 +115,28 @@ public partial class SystemCheckViewModel : ObservableObject
             ? new CheckItem(L.ChkHub, CheckLevel.Ok, L.ChkHubOk, false)
             : new CheckItem(L.ChkHub, unity == null ? CheckLevel.Missing : CheckLevel.Info, L.ChkHubMissing, false, InstallHubAction()));
 
+        // Use the installer manifest's direct editor archive if Hub rejects the download.
+        bool windows = OperatingSystem.IsWindows();
+        CheckAction[] LinuxActions(bool editor) =>
+        [
+            hub != null ? new CheckAction(L.ActInstallUnityHub, InstallUnityViaHub, true) : InstallHubAction(),
+            new CheckAction(editor ? L.ActLinuxEditor : L.ActUnityArchive, item =>
+            {
+                Tools.Open(editor ? Downloads.UnityEditorLinux : Downloads.UnityArchive);
+                item.ProgressText = editor ? L.ManualUnityPath : L.LinuxModules;
+                return Task.CompletedTask;
+            }),
+        ];
+
         // ---- Unity editor
         if (unity == null)
         {
-            List<CheckAction> acts = new();
-            if (OperatingSystem.IsWindows()) acts.Add(new CheckAction(L.ActInstallAll, InstallUnityDirect, true));
-            if (hub != null) acts.Add(new CheckAction(L.ActInstallUnityHub, InstallUnityViaHub, !OperatingSystem.IsWindows()));
-            else if (!OperatingSystem.IsWindows()) acts.Add(InstallHubAction());
+            List<CheckAction> acts = windows ? new() : new(LinuxActions(true));
+            if (windows)
+            {
+                acts.Add(new CheckAction(L.ActInstallAll, InstallUnityDirect, true));
+                if (hub != null) acts.Add(new CheckAction(L.ActInstallUnityHub, InstallUnityViaHub));
+            }
             Items.Add(new CheckItem(L.ChkUnity, CheckLevel.Missing, L.ChkUnityMissing, true, acts.ToArray()));
         }
         else
@@ -130,23 +145,22 @@ public partial class SystemCheckViewModel : ObservableObject
             Items.Add(ver == Compatibility.UnityVersion
                 ? new CheckItem(L.ChkUnity, CheckLevel.Ok, $"{L.ChkUnityOk} · {unity}", true)
                 : new CheckItem(L.ChkUnity, CheckLevel.Warn, L.ChkUnityOther(ver ?? unity), false,
-                    hub != null ? new CheckAction(L.ActInstallUnityHub, InstallUnityViaHub) : new CheckAction(L.ActInstallUnityDirect, InstallUnityDirect)));
+                    windows ? [hub != null ? new CheckAction(L.ActInstallUnityHub, InstallUnityViaHub) : new CheckAction(L.ActInstallUnityDirect, InstallUnityDirect)] : LinuxActions(true)));
 
             // a .whacker / .cyoob also carries a PC version, so on Linux the Quest tab needs the Windows module too
             if (!quest || !OperatingSystem.IsWindows())
                 Items.Add(Tools.HasWindowsBuildSupport(unity)
                     ? new CheckItem(L.ChkWinSupport, CheckLevel.Ok, L.ChkWinSupportOk, true)
                     : new CheckItem(L.ChkWinSupport, CheckLevel.Missing, L.ChkWinSupportMissing, true,
-                        new CheckAction(L.ActInstallUnityHub, InstallUnityViaHub, true)));
+                        windows ? [new CheckAction(L.ActInstallUnityHub, InstallUnityViaHub, true)] : LinuxActions(false)));
 
             if (quest)
             {
-                List<CheckAction> acts = new();
-                if (OperatingSystem.IsWindows()) acts.Add(new CheckAction(L.ActInstallAndroid, item => InstallAndroidDirect(item, unity), true));
-                acts.Add(new CheckAction(L.ActInstallUnityHub, InstallUnityViaHub, !OperatingSystem.IsWindows()));
                 Items.Add(UnityLocator.HasAndroid(unity)
                     ? new CheckItem(L.ChkAndroid, CheckLevel.Ok, L.ChkAndroidOk, true)
-                    : new CheckItem(L.ChkAndroid, CheckLevel.Missing, L.ChkAndroidMissing, true, acts.ToArray()));
+                    : new CheckItem(L.ChkAndroid, CheckLevel.Missing, L.ChkAndroidMissing, true,
+                        windows ? [new CheckAction(L.ActInstallAndroid, item => InstallAndroidDirect(item, unity), true),
+                                   new CheckAction(L.ActInstallUnityHub, InstallUnityViaHub)] : LinuxActions(false)));
             }
 
             Items.Add(Tools.UnityLicenseFound()
@@ -188,7 +202,11 @@ public partial class SystemCheckViewModel : ObservableObject
             Version? ca = Compatibility.CustomAvatarsVersion(game.Path);
             bool libs = new[] { "FinalIK.dll", "DynamicBone.dll" }.All(d => File.Exists(Path.Combine(game.Path, "Libs", d)) || File.Exists(Path.Combine(game.Path, "Plugins", d)));
             Version want = Compatibility.BundledCustomAvatars;
-            CheckAction openBsm = Tools.BSManager() is { } bsm ? new CheckAction(L.ActOpenBsm, _ => { Tools.Open(bsm); return Task.CompletedTask; }, true) : InstallBsmAction(true);
+            CheckAction openBsm = Tools.BSManager() is { } bsm ? new CheckAction(L.ActOpenBsm, item =>
+            {
+                if (!Tools.Open(bsm, launchApp: true)) item.ProgressText = L.LaunchFailed("BSManager");
+                return Task.CompletedTask;
+            }, true) : InstallBsmAction(true);
             CheckAction page = new(L.ActModPage, _ => { Tools.Open(Downloads.CustomAvatarsPage); return Task.CompletedTask; });
 
             if (ca == null) Items.Add(new CheckItem(L.ChkCa, CheckLevel.Missing, L.ChkCaMissing, true, openBsm, page));
@@ -271,7 +289,11 @@ public partial class SystemCheckViewModel : ObservableObject
     // Hub opens, and the app notices the license file by itself and carries on.
     private async Task WaitForLicense(CheckItem item)
     {
-        if (Tools.UnityHub() is { } hub) Tools.Open(hub);
+        if (!UnitySetup.OpenHub())
+        {
+            item.ProgressText = L.LaunchFailed("Unity Hub");
+            return;
+        }
         item.ProgressText = L.WaitingForLicense;
         item.ProgressKnown = false;
         DateTime until = DateTime.Now.AddMinutes(30);

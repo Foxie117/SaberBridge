@@ -46,7 +46,7 @@ public sealed class Settings
     public int LastTab { get; set; }
     public int LastQuestKind { get; set; }
 
-    /// <summary>Unity has to run as a hidden normal editor here (no batch-mode license); see UnityRunner.</summary>
+    /// <summary>Use the regular editor (hidden on Windows). Keep the original key for existing settings.</summary>
     public bool UnityHiddenWindow { get; set; }
 
     /// <summary>The hidden editor could not work on a desktop of its own here; it runs with hidden windows instead.</summary>

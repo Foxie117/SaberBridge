@@ -643,10 +643,7 @@ public sealed class UnitySetup
         yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Unity");
     }
 
-    public static void OpenHub()
-    {
-        if (Tools.UnityHub() is { } hub) Tools.Open(hub);
-    }
+    public static bool OpenHub() => Tools.UnityHub() is { } hub && Tools.Open(hub, launchApp: true);
 
     // ---------------------------------------------------------------- first project import
 

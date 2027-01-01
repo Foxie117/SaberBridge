@@ -24,6 +24,7 @@ public partial class MainViewModel : ObservableObject, IConversionListener
         Sabers.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SabersViewModel.Pending)) OnPropertyChanged(nameof(QuestTabTitle));
+            if (e.PropertyName == nameof(SabersViewModel.QuestUnity)) OnPropertyChanged(nameof(UnityReady));
             if (e.PropertyName == nameof(SabersViewModel.HasAvatars)) OnPropertyChanged(nameof(ShowGamePicker));
         };
         Queue.CollectionChanged += (_, e) =>
@@ -38,7 +39,7 @@ public partial class MainViewModel : ObservableObject, IConversionListener
         _tab = _settings.LastTab == 1 || !hasGame ? 1 : 0;
         Tools.UnityHubOverride = _settings.UnityHubPath;
         Setup = new SetupViewModel(this, _settings);
-        UnityRunner.HiddenWindowMode = _settings.UnityHiddenWindow;
+        UnityRunner.EditorMode = _settings.UnityHiddenWindow;
         UnityRunner.OwnDesktop = !_settings.UnityOwnDesktopFailed;
         UnityRunner.OwnDesktopFailed += () =>
         {
@@ -53,8 +54,8 @@ public partial class MainViewModel : ObservableObject, IConversionListener
             if (Sabers.IsBusy) Sabers.Status = text;
         });
         AppLog.Write("app", $"unity {UnityLocator.Find(_settings.UnityPath) ?? "none"}, hub {Tools.UnityHub() ?? "none"}, license {(Tools.UnityLicenseFound() ? "found" : "none")}, " +
-                            $"hidden editor {_settings.UnityHiddenWindow}, own desktop {!_settings.UnityOwnDesktopFailed}, quest project {(ProjectSetup.IsQuestImported ? "ready" : "not prepared")}");
-        UnityRunner.HiddenWindowModeChanged += on =>
+                            $"editor mode {_settings.UnityHiddenWindow}, own desktop {OperatingSystem.IsWindows() && !_settings.UnityOwnDesktopFailed}, quest project {(ProjectSetup.IsQuestImported ? "ready" : "not prepared")}");
+        UnityRunner.EditorModeChanged += on =>
         {
             _settings.UnityHiddenWindow = on;
             _settings.Save();
@@ -89,7 +90,7 @@ public partial class MainViewModel : ObservableObject, IConversionListener
     public string SystemIntro => IsQuestTab ? L.SystemIntroQuest : L.SystemIntro;
 
     /// <summary>The header's Unity dot: the PC tab needs the Windows module, the Quest tab the Android module.</summary>
-    public bool UnityReady => IsQuestTab ? UnityPath != null && UnityLocator.HasAndroid(UnityPath) : UnityOk;
+    public bool UnityReady => IsQuestTab ? Sabers.QuestUnity != null : UnityOk;
 
     partial void OnTabChanged(int value)
     {
@@ -700,7 +701,7 @@ public partial class MainViewModel : ObservableObject, IConversionListener
     void IConversionListener.Finish(InputJob job, JobState state, string? detail) => Dispatcher.UIThread.Post(() =>
     {
         QueueItem? q = Queue.FirstOrDefault(x => x.Job == job);
-        if (q is { State: JobState.Working }) q.SetState(state, detail);
+        if (q is { State: JobState.Working or JobState.Waiting }) q.SetState(state, detail);
     });
 
     void IConversionListener.Built(BuiltAvatar avatar) => Dispatcher.UIThread.Post(async () =>

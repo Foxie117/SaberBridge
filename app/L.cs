@@ -29,7 +29,9 @@ public static class L
     public static string Settings => T("Настройки", "Settings");
     public static string Game => T("Beat Saber", "Beat Saber");
     public static string GameHint => T("Папка игры с модом Custom Avatars. Отсюда берутся FinalIK и DynamicBone, сюда ставятся аватары.", "Game folder with the Custom Avatars mod. FinalIK and DynamicBone are taken from it, avatars are installed into it.");
-    public static string UnityHint => T("Unity 2021.3.16f1 через Unity Hub (бесплатная лицензия Personal). Окно Unity открывать не нужно, приложение запускает его в фоне.", "Unity 2021.3.16f1 via Unity Hub (free Personal license). You never need to open it; the app runs it in the background.");
+    public static string UnityHint => OperatingSystem.IsLinux()
+        ? T("Войди в Unity Hub и проверь лицензию для Unity 2021.3.16f1. При повторной проверке может открыться окно редактора.", "Sign in to Unity Hub and check your license for Unity 2021.3.16f1. The editor may appear during a license retry.")
+        : T("Unity 2021.3.16f1 через Unity Hub (бесплатная лицензия Personal). Окно Unity открывать не нужно, приложение запускает его в фоне.", "Unity 2021.3.16f1 via Unity Hub (free Personal license). You never need to open it; the app runs it in the background.");
     public static string GetUnity => T("Скачать Unity Hub", "Get Unity Hub");
     public static string Change => T("Изменить…", "Change…");
     public static string AutoInstall => T("Сразу ставить готовые аватары в игру", "Install finished avatars into the game right away");
@@ -181,8 +183,14 @@ public static class L
     public static string SystemCheck => T("Проверка системы", "System check");
     public static string SystemOk => T("Всё готово", "All set");
     public static string SystemProblems(int n) => T($"Нужно внимание: {n}", $"Needs attention: {n}");
-    public static string SystemIntro => T("Для конвертации нужны Beat Saber с модом Custom Avatars и Unity нужной версии. Unity работает в фоне, открывать его не придётся.", "Converting needs Beat Saber with the Custom Avatars mod and the right Unity version. Unity runs in the background; you never open it.");
-    public static string SystemIntroQuest => T("Для Quest нужен только Unity 2021.3.16f1 с модулем Android: ни Beat Saber, ни BSManager на этом ПК не нужны. Unity работает в фоне, открывать его не придётся.", "For the Quest you only need Unity 2021.3.16f1 with the Android module; Beat Saber and BSManager are not needed on this PC. Unity runs in the background; you never open it.");
+    public static string SystemIntro => OperatingSystem.IsLinux()
+        ? T("Для аватаров нужны Beat Saber с модом Custom Avatars и Unity с модулем Windows Build Support (Mono).",
+            "PC avatars need Beat Saber with Custom Avatars and Unity with Windows Build Support (Mono).")
+        : T("Для конвертации нужны Beat Saber с модом Custom Avatars и Unity нужной версии. Unity работает в фоне, открывать его не придётся.", "Converting needs Beat Saber with the Custom Avatars mod and the right Unity version. Unity runs in the background; you never open it.");
+    public static string SystemIntroQuest => OperatingSystem.IsLinux()
+        ? T("Для сейберов и нот нужны модули Windows Build Support (Mono) и Android Build Support. Для .avatar → .vrm нужна копия Beat Saber с Custom Avatars.",
+            "Sabers and notes need Windows Build Support (Mono) and Android Build Support. Converting .avatar to .vrm needs Beat Saber with Custom Avatars.")
+        : T("Для Quest нужен только Unity 2021.3.16f1 с модулем Android: ни Beat Saber, ни BSManager на этом ПК не нужны. Unity работает в фоне, открывать его не придётся.", "For the Quest you only need Unity 2021.3.16f1 with the Android module; Beat Saber and BSManager are not needed on this PC. Unity runs in the background; you never open it.");
     public static string Recheck => T("Проверить снова", "Check again");
     public static string WhichUnity => T("Какая Unity нужна для какой версии", "Which Unity for which version");
     public static string ColGame => T("Beat Saber", "Beat Saber");
@@ -207,10 +215,17 @@ public static class L
     public static string ChkHub => T("Unity Hub", "Unity Hub");
     public static string ChkHubOk => T("Установлен", "Installed");
     public static string ChkHubMissing => T("Не установлен. Через него ставится Unity и бесплатная лицензия.", "Not installed. It installs Unity and the free license.");
+    public static string LaunchFailed(string app) => OperatingSystem.IsLinux()
+        ? T($"Не удалось открыть {app}. Проверь право на запуск файла или открой приложение вручную.",
+            $"Could not open {app}. Check the file's execute permission or start the app manually.")
+        : T($"Не удалось открыть {app}. Запусти приложение вручную.", $"Could not open {app}. Start the app manually.");
     public static string ChkUnity => T($"Unity {Compatibility.UnityVersion}", $"Unity {Compatibility.UnityVersion}");
     public static string ChkUnityOk => T("Установлена", "Installed");
     public static string ChkUnityOther(string v) => T($"Нужной версии нет, будет использована {v}. Лучше поставить {Compatibility.UnityVersion}.", $"Exact version missing; {v} will be used. Installing {Compatibility.UnityVersion} is recommended.");
-    public static string ChkUnityMissing => T($"Не установлена. Кнопка ниже сама скачает и тихо поставит Unity Hub, Unity {Compatibility.UnityVersion} и нужные модули (около 3 ГБ на диске, один запрос прав администратора). Останется только войти в бесплатный аккаунт Unity.", $"Not installed. The button below downloads and silently installs Unity Hub, Unity {Compatibility.UnityVersion} and the modules it needs (about 3 GB on disk, one admin prompt). Only signing in to a free Unity account is left to you.");
+    public static string ChkUnityMissing => OperatingSystem.IsLinux()
+        ? T("Если Unity Hub сообщает об ошибке контрольной суммы, скачай Unity.tar.xz по кнопке ниже. Распакуй архив и выбери Editor/Unity в настройках.",
+            "If Unity Hub reports a checksum error, download Unity.tar.xz below. Extract the archive and select Editor/Unity in Settings.")
+        : T($"Не установлена. Кнопка ниже сама скачает и тихо поставит Unity Hub, Unity {Compatibility.UnityVersion} и нужные модули (около 3 ГБ на диске, один запрос прав администратора). Останется только войти в бесплатный аккаунт Unity.", $"Not installed. The button below downloads and silently installs Unity Hub, Unity {Compatibility.UnityVersion} and the modules it needs (about 3 GB on disk, one admin prompt). Only signing in to a free Unity account is left to you.");
     public static string ChkWinSupport => T("Модуль Windows Build Support", "Windows Build Support module");
     public static string ChkWinSupportOk => T("Есть", "Present");
     public static string ChkWinSupportMissing => T("Нет модуля «Windows Build Support (Mono)». Добавь его в Unity Hub: Installs → ⚙ у версии → Add modules.", "\"Windows Build Support (Mono)\" is missing. Add it in Unity Hub: Installs → ⚙ next to the version → Add modules.");
@@ -219,10 +234,20 @@ public static class L
     public static string ChkLicenseMissing => T("Не нашёл лицензию. Открой Unity Hub, войди в аккаунт Unity и добавь бесплатную лицензию Personal.", "No license found. Open Unity Hub, sign in and add a free Personal license.");
 
     public static string ActPickGame => T("Указать папку игры", "Pick game folder");
-    public static string ActInstallBsm => T("Скачать и установить BSManager", "Download and install BSManager");
+    public static string ActInstallBsm => OperatingSystem.IsLinux() ? T("Скачать BSManager", "Download BSManager") : T("Скачать и установить BSManager", "Download and install BSManager");
     public static string ActOpenBsm => T("Открыть BSManager", "Open BSManager");
     public static string ActModPage => T("Страница мода", "Mod page");
-    public static string ActInstallHub => T("Скачать и установить Unity Hub", "Download and install Unity Hub");
+    public static string ActInstallHub => OperatingSystem.IsLinux() ? T("Инструкция для Unity Hub", "Unity Hub setup guide") : T("Скачать и установить Unity Hub", "Download and install Unity Hub");
+    public static string ActLinuxEditor => T("Скачать Unity.tar.xz", "Download Unity.tar.xz");
+    public static string ActUnityArchive => T("Модули Unity", "Unity modules");
+    public static string ManualUnityPath => T("После распаковки выбери Editor/Unity в настройках SaberBridge и нажми «Проверить снова».",
+        "After extracting the archive, select Editor/Unity in SaberBridge settings and click Check again.");
+    public static string GuideLinuxModules => T("Модули Unity", "Unity modules");
+    public static string GuideLinuxPath => T("Путь к редактору", "Editor path");
+    public static string LinuxModules => T("В разделе Linux скачай Windows Build Support (Mono). Для сейберов и нот добавь Android Build Support.",
+        "Under Linux, download Windows Build Support (Mono). For sabers and notes, add Android Build Support.");
+    public static string LinuxWinSupportWhy => T("Модуль нужен для сборки аватаров, сейберов и нот в Linux.",
+        "Required to build avatars, sabers and notes on Linux.");
     public static string ActInstallUnityHub => T("Установить через Unity Hub", "Install with Unity Hub");
     public static string ActInstallUnityDirect => T("Скачать и установить напрямую (2,4 ГБ)", "Download and install directly (2.4 GB)");
     // ---- automatic Unity setup
@@ -303,11 +328,13 @@ public static class L
     public static string GbShort => T("ГБ", "GB");
     public static string DiskShort => T("мало места", "too little");
     public static string GuideWindowTitle => T("Установка Unity", "Unity setup");
-    public static string GuideIntro => T(
+    public static string GuideIntro => OperatingSystem.IsLinux() ? LinuxModules : T(
         "Аватары для ПК и файлы для Quest собирает сама Unity — так же, как это делают авторы модов. Программа ставит бесплатную версию Unity сама: скачивает, проверяет, устанавливает и готовит проект. От тебя нужно только два действия, они отмечены ниже: разрешить установку в окне Windows и один раз войти в аккаунт Unity.",
         "PC avatars and Quest files are built by Unity itself, the same way mod authors build them. The app installs the free Unity by itself: downloads, checks, installs and prepares the project. Only two things need you, marked below: allowing the install in a Windows prompt and signing in to a Unity account once.");
     public static string GuideAccountTitle => T("Понадобится бесплатный аккаунт Unity", "You will need a free Unity account");
-    public static string GuideAccountBody => T(
+    public static string GuideAccountBody => OperatingSystem.IsLinux()
+        ? T("Для лицензии Unity Personal войди в аккаунт через Unity Hub.", "Sign in to Unity Hub to activate a Unity Personal license.")
+        : T(
         "Unity бесплатна, но её лицензия выдаётся на аккаунт Unity, и в конце установки нужно будет в него войти. Если аккаунта нет — заведи его заранее, пока идёт скачивание: это бесплатно, хватит почты или входа через Google. Тогда в конце останется только нажать «Sign in».",
         "Unity is free, but its license is issued to a Unity account, and at the end of the install you sign in to it. No account yet? Create one now while the download runs: it's free, an email or a Google sign-in is enough. Then at the end you just press Sign in.");
     public static string ActCreateAccount => T("Создать аккаунт", "Create account");
@@ -342,11 +369,17 @@ public static class L
     public static string UacYes => T("Да", "Yes");
     public static string UacNo => T("Нет", "No");
     public static string GuideHubTitle => T("Что нажать в Unity Hub", "What to press in Unity Hub");
-    public static string GuideHubBody => T(
+    public static string GuideHubBody => OperatingSystem.IsLinux()
+        ? T("Войди в Unity Hub и проверь лицензию в Preferences → Licenses. При необходимости нажми Add → Get a free personal license.",
+            "Sign in to Unity Hub and check Preferences → Licenses. If needed, choose Add → Get a free personal license.")
+        : T(
         "1. В открывшемся Unity Hub нажми «Sign in» — откроется браузер.\n2. Войди в аккаунт Unity или создай его бесплатно (можно через Google).\n3. Обязательно добавь лицензию — сам Hub её не выдаёт: шестерёнка (Preferences) → «Licenses» → «Add» → «Get a free personal license».\n4. Всё — программа сама проверит лицензию, запустив Unity. Unity Hub можно закрыть.",
         "1. In Unity Hub press Sign in; a browser opens.\n2. Sign in to a Unity account or create one for free (Google works too).\n3. Add the license, Hub does not do it by itself: the gear (Preferences) → Licenses → Add → Get a free personal license.\n4. Done: the app checks the license by starting Unity. You can close Unity Hub.");
     public static string GuideTroubleTitle => T("Если что-то пошло не так", "If something goes wrong");
-    public static string GuideTroubleBody => T(
+    public static string GuideTroubleBody => OperatingSystem.IsLinux()
+        ? T("Если Unity не запускается, проверь путь к Editor/Unity и открой журнал в настройках SaberBridge.",
+            "If Unity won’t start, check the path to Editor/Unity and open the logs in SaberBridge settings.")
+        : T(
         "• Нажал «Нет» в окне Windows — нажми «Разрешить» в панели программы.\n• Пишет, что сервер не отвечает или «похоже на блокировку» — включи VPN, загрузка продолжится сама.\n• Не хватает места — освободи место на указанном диске и нажми «Повторить».\n• Ошибка установщика — нажми «Повторить»; подробности в «Журнале» (его можно приложить к сообщению об ошибке).\n• Закрыл программу посреди загрузки — при следующем запуске она продолжит с того же места.",
         "• Pressed No in the Windows prompt: press Allow in the app's panel.\n• It says the server doesn't answer or \"looks blocked\": turn on a VPN, the download carries on by itself.\n• Not enough space: free space on the drive shown and press Retry.\n• An installer error: press Retry; details are in the Log (attach it to a bug report).\n• Closed the app mid-download: on the next start it resumes where it stopped.");
     public static string ActSkip => T("Пропустить", "Skip");
@@ -373,8 +406,19 @@ public static class L
     public static string ActionFailed(string msg) => T($"Не получилось: {msg}", $"Failed: {msg}");
 
     // ---- Unity while it starts, its dialogs
+    public static string UnityLicenseFailure => T(
+        "Unity не смогла подтвердить лицензию. Проверь вход и лицензию в Unity Hub, запусти редактор из Hub, затем закрой его и повтори конвертацию.",
+        "Unity could not verify the license. Check your sign-in and license in Unity Hub, launch the editor from Hub, then close it and retry.");
+    public static string UnityConverterNotStarted(int code) => T(
+        $"Unity завершилась до запуска конвертера (код {code}). Подробности в Настройках → Журналы.",
+        $"Unity exited before the converter started (code {code}). See Settings → Logs for details.");
+    public static string UnityIncomplete => T(
+        "Unity закрылась до завершения конвертации. Подробности в Настройках → Журналы.",
+        "Unity closed before conversion finished. See Settings → Logs for details.");
+
     public static string UnityActivity(string phase, TimeSpan t)
     {
+        if (phase == "retry-editor") return T("Повторная проверка лицензии. Может открыться окно Unity.", "Retrying the license check. The Unity editor may appear.");
         string what = phase switch
         {
             "license" => T("проверяет лицензию", "checking the license"),
@@ -385,7 +429,8 @@ public static class L
             "method" => T("запускает конвертер", "starting the converter"),
             _ => T("запускается", "starting"),
         };
-        return T($"Unity {what} · {(int)t.TotalMinutes}:{t.Seconds:00} (в фоне, окно не появится)", $"Unity is {what} · {(int)t.TotalMinutes}:{t.Seconds:00} (in the background, no window)");
+        string status = T($"Unity {what} · {(int)t.TotalMinutes}:{t.Seconds:00}", $"Unity is {what} · {(int)t.TotalMinutes}:{t.Seconds:00}");
+        return OperatingSystem.IsWindows() ? status + T(" (в фоне, окно не появится)", " (in the background, no window)") : status;
     }
 
     public static string UnityDialog(string text) => T(
@@ -408,7 +453,10 @@ public static class L
     // ---- first-run window
     public static string FirstRunTitle => T("Первоначальная настройка", "First-time setup");
     public static string ActFirstRun => T("Первоначальная настройка…", "First-time setup…");
-    public static string FirstRunIntro => T(
+    public static string FirstRunIntro => OperatingSystem.IsLinux()
+        ? T($"В Linux установи Unity {Compatibility.UnityVersion} и модули вручную. После установки нажми «Проверить снова».",
+            $"On Linux, install Unity {Compatibility.UnityVersion} and its modules manually, then click Check again.")
+        : T(
         "Здесь по пунктам: что нужно программе, зачем, где оно стоит и что уже готово. Почти всё ставится само — от тебя нужны только разрешение Windows и один вход в аккаунт Unity. Окно можно открыть снова: Настройки → «Первоначальная настройка».",
         "Item by item: what the app needs, why, where it is and what is ready. Almost everything installs by itself; only the Windows permission and one Unity sign-in need you. Open this window again any time: Settings → First-time setup.");
     public static string ChecklistTitle => T("Что нужно и что уже есть", "What is needed and what is there");
@@ -416,7 +464,7 @@ public static class L
     public static string CheckOk => T("готово", "ready");
     public static string CheckMissing => T("нет", "missing");
     public static string CheckOptional => T("не обязательно", "optional");
-    public static string CheckAuto => T("поставится само", "installs by itself");
+    public static string CheckAuto => OperatingSystem.IsLinux() ? T("при первом запуске", "on first use") : T("поставится само", "installs by itself");
     public static string CheckWhere(string where) => T($"Где: {where}", $"Where: {where}");
     public static string NotFound => T("не найдено", "not found");
     public static string LicenseHere => T("файл лицензии есть на этом ПК", "a license file is on this PC");
@@ -427,11 +475,13 @@ public static class L
         "Нужна только для аватаров ПК и для .avatar → .vrm: из папки игры берутся библиотеки FinalIK и DynamicBone (они платные, программа не имеет права их раздавать). Для сейберов и нот на Quest игра не нужна.",
         "Only for PC avatars and .avatar → .vrm: the FinalIK and DynamicBone libraries are taken from the game folder (they are paid, the app may not ship them). Quest sabers and notes don't need the game.");
     public static string ItemUnity => T($"Unity {Compatibility.UnityVersion}", $"Unity {Compatibility.UnityVersion}");
-    public static string ItemUnityWhy => T(
+    public static string ItemUnityWhy => OperatingSystem.IsLinux() ? ChkUnityMissing : T(
         "Файлы .avatar, .whacker и .cyoob — это пакеты Unity. Собрать их может только сама Unity той же версии, на которой сделана игра; поэтому ставится именно эта версия, а не новейшая. Программа ставит её сама, около 7 ГБ.",
         "The .avatar, .whacker and .cyoob files are Unity packages. Only Unity itself, the same version the game is made with, can build them; that's why this exact version, not the newest. The app installs it by itself, about 7 GB.");
     public static string ItemAndroid => T("Модуль Android для Unity", "Unity's Android module");
-    public static string ItemAndroidWhy => T("Quest работает на Android: без этого модуля Unity не соберёт файлы для Quest. Ставится вместе с Unity.", "The Quest runs Android: without this module Unity can't build Quest files. Installed together with Unity.");
+    public static string ItemAndroidWhy => OperatingSystem.IsLinux()
+        ? T("Для сейберов и нот на Quest установи Android Build Support.", "Install Android Build Support for Quest sabers and notes.")
+        : T("Quest работает на Android: без этого модуля Unity не соберёт файлы для Quest. Ставится вместе с Unity.", "The Quest runs Android: without this module Unity can't build Quest files. Installed together with Unity.");
     public static string ItemVc => T("Microsoft Visual C++ Redistributable", "Microsoft Visual C++ Redistributable");
     public static string ItemVcWhy => T("Системные библиотеки Microsoft, без которых Unity не запускается. Ставится сама, с сайта Microsoft.", "Microsoft's system libraries Unity can't start without. Installs by itself, from Microsoft.");
     public static string ItemHub => T("Unity Hub", "Unity Hub");
@@ -441,7 +491,7 @@ public static class L
         "Зачем лицензия: редактор Unity вообще не запускается без лицензии — так устроена сама Unity, это не требование программы. Personal бесплатна для личного использования, выдаётся на твой аккаунт Unity и хранится на этом ПК. Пароль вводишь только ты в Unity Hub — программа его не видит и никуда не отправляет. Как: Unity Hub → «Sign in» → шестерёнка → Licenses → Add → «Get a free personal license». Нужно один раз.",
         "Why a license: the Unity editor won't start without one at all; that's how Unity works, not something the app asks for. Personal is free for personal use, issued to your Unity account and kept on this PC. Only you type the password, in Unity Hub; the app never sees or sends it. How: Unity Hub → Sign in → the gear → Licenses → Add → Get a free personal license. Once.");
     public static string ItemQuestProject => T("Проект для Quest подготовлен", "Quest project prepared");
-    public static string ItemQuestProjectWhy => T("Первый запуск Unity импортирует рабочий проект программы: 1–10 минут, один раз. Потом каждый запуск занимает около минуты. Unity работает в фоне — её окно не появляется.", "Unity's first start imports the app's project: 1–10 minutes, once. After that each start takes about a minute. Unity runs in the background, its window doesn't appear.");
+    public static string ItemQuestProjectWhy => OperatingSystem.IsLinux() ? GuidePrepareBody : T("Первый запуск Unity импортирует рабочий проект программы: 1–10 минут, один раз. Потом каждый запуск занимает около минуты. Unity работает в фоне — её окно не появляется.", "Unity's first start imports the app's project: 1–10 minutes, once. After that each start takes about a minute. Unity runs in the background, its window doesn't appear.");
     public static string ItemPcProject => T("Проект для ПК подготовлен", "PC project prepared");
     public static string ItemPcProjectWhy => T("То же для аватаров ПК и .avatar → .vrm: готовится при первой такой конвертации, 5–10 минут, один раз.", "The same for PC avatars and .avatar → .vrm: prepared on the first such conversion, 5–10 minutes, once.");
     public static string FirstRunStepsTitle => T("Как идёт установка", "How the setup goes");

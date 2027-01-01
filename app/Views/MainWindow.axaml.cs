@@ -21,6 +21,7 @@ public partial class MainWindow : Window
         // the whole window accepts drops too, so a miss by a few pixels still works
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DragLeaveEvent, (_, _) => Highlight(false));
         AddHandler(DragDrop.DropEvent, OnDrop);
 
         LogBox.PropertyChanged += (_, e) =>
@@ -73,7 +74,7 @@ public partial class MainWindow : Window
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        bool ok = e.Data.Contains(DataFormats.Files) && !Vm.IsBusy;
+        bool ok = e.DataTransfer.Contains(DataFormat.File) && !Vm.IsBusy;
         e.DragEffects = ok ? DragDropEffects.Copy : DragDropEffects.None;
         Highlight(ok);
         e.Handled = true;
@@ -84,7 +85,8 @@ public partial class MainWindow : Window
         e.Handled = true;
         Highlight(false);
         if (Vm.IsBusy) return;
-        List<string> paths = e.Data.GetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList() ?? new();
+        List<string> paths = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList() ?? new();
+        e.DragEffects = paths.Count > 0 ? DragDropEffects.Copy : DragDropEffects.None;
         if (paths.Count > 0) await Vm.AddPathsAsync(paths);
     }
 

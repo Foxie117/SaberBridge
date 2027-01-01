@@ -243,6 +243,10 @@ public sealed class Converter
             _ui.Finish(j, ok > 0 && jobs.Count == 1 ? JobState.Done : JobState.Failed, problem);
         }
 
+        // A second batch or package would hit the same license dialog. Leave it queued.
+        if (r.LicenseProblem && !r.ConverterStarted)
+            throw new InvalidOperationException(problem ?? L.UnityLicenseFailure);
+
         _doneUnits = startUnits + jobs.Count;
         _unitShare = 0;
         _job = null;

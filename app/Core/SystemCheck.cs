@@ -91,7 +91,9 @@ public static class Tools
 
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         if (!OperatingSystem.IsWindows())
-            return new[] { "/usr/bin/unityhub", "/opt/unityhub/unityhub", Path.Combine(home, "Applications", "Unity Hub.AppImage"), Path.Combine(home, "Applications", "UnityHub.AppImage") }
+            return new[] { "/usr/bin/unityhub", "/opt/unityhub/unityhub", Path.Combine(home, ".local", "bin", "unityhub"),
+                    Path.Combine(home, "Applications", "UnityHub-x86_64.AppImage"),
+                    Path.Combine(home, "Applications", "Unity Hub.AppImage"), Path.Combine(home, "Applications", "UnityHub.AppImage") }
                 .FirstOrDefault(File.Exists);
 
         string[] usual =
@@ -206,36 +208,64 @@ public static class Tools
         return null;
     }
 
+    private const string BSManagerFlatpak = "io.bsmanager.bsmanager";
+
     public static string? BSManager()
     {
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         string[] candidates = OperatingSystem.IsWindows()
             ? new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "bs-manager", "BSManager.exe") }
-            : new[] { "/usr/bin/bs-manager", "/opt/BSManager/bs-manager", Path.Combine(home, "Applications", "BSManager.AppImage") };
+            : new[]
+            {
+                "/usr/bin/bs-manager", "/usr/bin/bsmanager", "/opt/BSManager/bs-manager", "/opt/BSManager/bsmanager",
+                Path.Combine(home, "Applications", "BSManager.AppImage"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+                    "flatpak", "exports", "bin", BSManagerFlatpak),
+                "/var/lib/flatpak/exports/bin/" + BSManagerFlatpak,
+            };
         return candidates.FirstOrDefault(File.Exists);
     }
 
-    // BSManager remembers where it keeps its game copies ("installation-folder" + /BSManager/BSInstances)
-    public static string? BSManagerInstances()
+    // On Linux .NET resolves ApplicationData and LocalApplicationData through XDG_CONFIG_HOME and XDG_DATA_HOME.
+    public static IEnumerable<string> BSManagerInstances()
     {
-        string config = OperatingSystem.IsWindows()
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "bs-manager", "config.json")
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "bs-manager", "config.json");
-        try
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string configHome = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+        if (ConfiguredInstances(configHome) is { } configured) yield return configured;
+
+        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        if (documents.Length > 0) yield return Path.Combine(documents, "BSManager", "BSInstances");
+
+        if (OperatingSystem.IsLinux())
         {
-            if (File.Exists(config))
-            {
-                using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(config));
-                if (doc.RootElement.TryGetProperty("installation-folder", out JsonElement f) && f.GetString() is { } dir)
-                    return Path.Combine(dir, "BSManager", "BSInstances");
-            }
-        }
-        catch (Exception)
-        {
-            // unreadable config: fall back to the default location
+            string dataHome = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+            yield return Path.Combine(dataHome, "BSManager", "BSInstances");
+            string flatpak = Path.Combine(home, ".var", "app", BSManagerFlatpak);
+            if (ConfiguredInstances(Path.Combine(flatpak, "config")) is { } custom) yield return custom;
+            yield return Path.Combine(flatpak, "data", "BSManager", "BSInstances");
         }
 
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "BSManager", "BSInstances");
+        yield return Path.Combine(home, "BSManager", "BSInstances");
+    }
+
+    private static string? ConfiguredInstances(string configHome)
+    {
+        string config = Path.Combine(configHome, "bs-manager", "config.json");
+        if (!File.Exists(config)) return null;
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(config));
+            if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+                doc.RootElement.TryGetProperty("installation-folder", out JsonElement folder) &&
+                folder.ValueKind == JsonValueKind.String && folder.GetString() is { } dir && Path.IsPathFullyQualified(dir))
+                return Path.Combine(dir, "BSManager", "BSInstances");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // Unreadable or invalid settings should not prevent scanning the default locations.
+        }
+
+        return null;
     }
 
     public static bool UnityLicenseFound()
@@ -277,16 +307,18 @@ public static class Tools
         }
     }
 
-    public static void Open(string pathOrUrl)
+    public static bool Open(string pathOrUrl, bool launchApp = false)
     {
         try
         {
             if (OperatingSystem.IsWindows()) Process.Start(new ProcessStartInfo(pathOrUrl) { UseShellExecute = true });
-            else Process.Start("xdg-open", pathOrUrl);
+            else if (launchApp) Process.Start(new ProcessStartInfo(pathOrUrl) { UseShellExecute = false });
+            else Process.Start(new ProcessStartInfo("xdg-open") { ArgumentList = { pathOrUrl } });
+            return true;
         }
         catch (Exception)
         {
-            // nothing useful to do if the desktop cannot open it
+            return false;
         }
     }
 }
@@ -295,11 +327,14 @@ public static class Tools
 public static class Downloads
 {
     public const string UnityHubWindows = "https://public-cdn.cloud.unity3d.com/hub/prod/UnityHubSetup-x64.exe";
-    public const string UnityHubLinuxDocs = "https://docs.unity3d.com/hub/manual/InstallHub.html#install-hub-linux";
+    public const string UnityHubLinuxDocs = "https://docs.unity.com/en-us/hub/install-hub-linux";
     public const string UnityEditorWindows = $"https://download.unity3d.com/download_unity/{Compatibility.UnityChangeset}/Windows64EditorInstaller/UnitySetup64-{Compatibility.UnityVersion}.exe";
     public const string UnityAndroidWindows = $"https://download.unity3d.com/download_unity/{Compatibility.UnityChangeset}/TargetSupportInstaller/UnitySetup-Android-Support-for-Editor-{Compatibility.UnityVersion}.exe";
     public const string UnityPublisher = "Unity Technologies";
-    public const string UnityArchive = "https://unity.com/releases/editor/whats-new/2021.3.16";
+    public const string UnityArchive = $"https://unity.com/releases/editor/whats-new/{Compatibility.UnityVersion}";
+    // The Linux installer manifest uses Unity.tar.xz. The versioned URL in the release API
+    // serves a different file for 2021.3.16f1 and does not match the published checksum.
+    public const string UnityEditorLinux = $"https://download.unity3d.com/download_unity/{Compatibility.UnityChangeset}/LinuxEditorInstaller/Unity.tar.xz";
     public const string BSManagerReleases = "https://github.com/Zagrios/bs-manager/releases/latest";
     public const string CustomAvatarsPage = "https://github.com/nicoco007/BeatSaberCustomAvatars";
 
